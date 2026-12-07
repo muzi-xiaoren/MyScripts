@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         云音同步 NeteaseSync — 网易云歌单上传到 GitHub
 // @namespace    https://github.com/muzi-xiaoren/MyScripts
-// @version      1.1.1
-// @description  在网易云音乐顶部导航加入「GitHub 同步」，把自建歌单的全部歌曲、收藏歌单的名称与简介、听歌排行、本人动态、自建与订阅的播客和播客收听记录，上传到 GitHub 带时间戳的目录。
+// @version      1.2.0
+// @description  在网易云音乐顶部导航加入「GitHub 同步」，把自建歌单的全部歌曲、收藏歌单的名称与简介、听歌排行、本人动态、自建与订阅的播客，上传到 GitHub 带时间戳的目录。
 // @author       muzi-xiaoren
 // @match        https://music.163.com/*
 // @run-at       document-end
@@ -342,38 +342,11 @@
     ].join('\n');
   }
 
-  function podcastHistory(list) {
-    return (list || []).map(item => {
-      const program = item.data?.pubDJProgramData || {};
-      return {
-        playedAt: localDateTime(item.playTime),
-        id: program.id ?? item.resourceId,
-        name: program.name || null,
-        radio: program.radio?.name || null,
-        duration: formatDuration(program.duration),
-        url: `https://music.163.com/#/program?id=${program.id ?? item.resourceId}`,
-      };
-    });
-  }
-
-  function podcastHistoryMarkdown(history) {
-    return [
-      '# 播客收听记录',
-      '',
-      `网易云保留的最近 ${history.length} 条，新的在前。`,
-      '',
-      '| 收听时间 | 节目 | 播客 | 时长 |',
-      '| --- | --- | --- | ---: |',
-      ...history.map(item => `| ${item.playedAt ?? ''} | [${markdownText(item.name || `节目 ${item.id}`)}](${item.url}) | ${markdownText(item.radio)} | ${item.duration ?? ''} |`),
-      '',
-    ].join('\n');
-  }
-
-  function overviewMarkdown(user, exportedAt, created, subscribed, ranking, events, radios, subscribedRadios, history) {
+  function overviewMarkdown(user, exportedAt, created, subscribed, ranking, events, radios, subscribedRadios) {
     return [
       `# ${markdownText(user.nickname)} 的网易云音乐`,
       '',
-      `导出时间：${exportedAt}。自建歌单 ${created.length} 个，收藏歌单 ${subscribed.length} 个。[听歌排行](ranking.md)：所有时间 ${ranking.allTime.length} 首，最近一周 ${ranking.week.length} 首。[动态](events.md) ${events.length} 条。自建播客 ${radios.length} 个，订阅播客 ${subscribedRadios.length} 个，[播客收听记录](podcast-history.md) ${history.length} 条。`,
+      `导出时间：${exportedAt}。自建歌单 ${created.length} 个，收藏歌单 ${subscribed.length} 个。[听歌排行](ranking.md)：所有时间 ${ranking.allTime.length} 首，最近一周 ${ranking.week.length} 首。[动态](events.md) ${events.length} 条。自建播客 ${radios.length} 个，订阅播客 ${subscribedRadios.length} 个。`,
       '',
       '## 自建歌单',
       '',
@@ -525,14 +498,11 @@
         );
       }
       const subscribedRadios = (await pagedRadios('/api/djradio/get/subed?total=true')).map(radioInfo);
-      const history = podcastHistory((await neteaseApi('/api/play-record/voice/list?limit=1000')).data?.list);
       files.push(
-        { path: `${base}/README.md`, content: overviewMarkdown(user, exportedAt, created, subscribed, ranking, events, radios, subscribedRadios, history) },
+        { path: `${base}/README.md`, content: overviewMarkdown(user, exportedAt, created, subscribed, ranking, events, radios, subscribedRadios) },
         { path: `${base}/events.json`, content: `${JSON.stringify({ source: 'netease', exportedAt, total: events.length, events }, null, 2)}\n` },
         { path: `${base}/events.md`, content: eventsMarkdown(user, events) },
         { path: `${base}/subscribed-podcasts.json`, content: `${JSON.stringify({ source: 'netease', exportedAt, total: subscribedRadios.length, podcasts: subscribedRadios }, null, 2)}\n` },
-        { path: `${base}/podcast-history.json`, content: `${JSON.stringify({ source: 'netease', exportedAt, total: history.length, history }, null, 2)}\n` },
-        { path: `${base}/podcast-history.md`, content: podcastHistoryMarkdown(history) },
         { path: `${base}/subscribed.json`, content: `${JSON.stringify({ source: 'netease', exportedAt, total: subscribed.length, playlists: subscribed }, null, 2)}\n` },
         { path: `${base}/ranking.json`, content: `${JSON.stringify({ source: 'netease', exportedAt, ...ranking }, null, 2)}\n` },
         { path: `${base}/ranking.md`, content: rankingMarkdown(ranking) },
@@ -542,7 +512,7 @@
         token: config.token, ...repository, branch: config.branch, files,
         message: `Update NetEase Music data (${created.length} playlists, ${events.length} events, ${radios.length} podcasts)`,
       });
-      status.textContent = `已上传自建歌单 ${created.length} 个、收藏歌单 ${subscribed.length} 个、听歌排行、动态 ${events.length} 条、自建播客 ${radios.length} 个、订阅播客 ${subscribedRadios.length} 个和播客收听记录到 ${repository.owner}/${repository.repo}@${branch}：\n${base}/`;
+      status.textContent = `已上传自建歌单 ${created.length} 个、收藏歌单 ${subscribed.length} 个、听歌排行、动态 ${events.length} 条、自建播客 ${radios.length} 个、订阅播客 ${subscribedRadios.length} 个到 ${repository.owner}/${repository.repo}@${branch}：\n${base}/`;
     } catch (error) {
       status.textContent = `上传失败：${error.message}`;
     } finally {
